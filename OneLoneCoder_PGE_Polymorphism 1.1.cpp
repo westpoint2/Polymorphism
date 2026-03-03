@@ -70,7 +70,7 @@
 
 	Author
 	~~~~~~
-	David Barr, aka javidx9, ©OneLoneCoder 2019
+	David Barr, aka javidx9, OneLoneCoder 2019
 */
 
 #define OLC_PGE_APPLICATION
@@ -353,8 +353,24 @@ public:
 	}
 
 private:
+	// Pan & Zoom variables
+	olc::vf2d vOffset = { 0.0f, 0.0f };
+	olc::vf2d vStartPan = { 0.0f, 0.0f };
+	float fScale = 10.0f;
 	float fGrid = 1.0f;
 	olc::TransformedView tv;
+
+	void WorldToScreen(const olc::vf2d& v, int& nScreenX, int& nScreenY)
+	{
+		auto vScreen = tv.WorldToScreen(v);
+		nScreenX = (int)vScreen.x;
+		nScreenY = (int)vScreen.y;
+	}
+
+	void ScreenToWorld(int nScreenX, int nScreenY, olc::vf2d& v)
+	{
+		v = tv.ScreenToWorld({ (float)nScreenX, (float)nScreenY });
+	}
 
 	// A pointer to a shape that is currently being defined
 	// by the placment of nodes
@@ -380,8 +396,9 @@ public:
 	bool OnUserCreate() override
 	{
 		// Configure world space (0,0) to be middle of screen space
-		olc::vf2d vOffset = { (float)(-ScreenWidth() / 2) / fScale, (float)(-ScreenHeight() / 2) / fScale };
+		vOffset = { (float)(-ScreenWidth() / 2) / fScale, (float)(-ScreenHeight() / 2) / fScale };
 		tv.SetWorldOffset(vOffset);
+		tv.SetWorldScale({ fScale, fScale });
 		return true;
 	}
 
@@ -419,7 +436,8 @@ public:
 		olc::vf2d vMouseAfterZoom;
 		ScreenToWorld((int)vMouse.x, (int)vMouse.y, vMouseAfterZoom);
 		vOffset += (vMouseBeforeZoom - vMouseAfterZoom);
-
+		tv.SetWorldOffset(vOffset);
+		tv.SetWorldScale({ fScale, fScale });
 
 		// Snap mouse cursor to nearest grid interval
 		vCursor.x = floorf((vMouseAfterZoom.x + 0.5f) * fGrid);
@@ -554,22 +572,18 @@ public:
 		WorldToScreen({ vWorldBottomRight.x,0 }, ex, ey);
 		DrawLine(sx, sy, ex, ey, olc::GREY, 0xF0F0F0F0);
 
-		// Update shape translation coefficients
-		sShape::fWorldScale = fScale;
-		sShape::vWorldOffset = vOffset;
-
 		// Draw All Existing Shapes
 		for (auto &shape : vShapes)
 		{
-			shape->DrawYourself(); // исправь на правильную передачу аргумента или правильный вызов
-			shape->DrawNodes(shared_from_this());
+			shape->DrawYourself(&tv); //        
+			shape->DrawNodes(&tv);
 		}
 
 		// Draw shape currently being defined
 		if (tempShape != nullptr)
 		{
-			tempShape->DrawYourself();
-			tempShape->DrawNodes(shared_from_this());
+			tempShape->DrawYourself(&tv);
+			tempShape->DrawNodes(&tv);
 		}
 
 		// Draw "Snapped" Cursor
